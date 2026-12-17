@@ -1,13 +1,13 @@
 /**
- * Exact 3D mesh mapping, camera presets, clickable cockpit switches, and
- * real-time animations for `boeing-787-fg-limpo.glb` (1,701 meshes, Y-up Three.js,
- * wheels at Y=0.00, nose toward -Z).
+ * Exact 3D node mapping, camera presets, clickable cockpit controls, and
+ * real-time animations verified directly against `boeing-787-fg-limpo.glb`
+ * (glTF 2.0 + Draco, 249 nodes, 111 meshes, B787_FG_Root Y-up Three.js).
  */
 
 export const CAMERA_PRESETS = {
   exterior: {
     label: "Externo",
-    pos: [32, 13, -34],
+    pos: [34, 13, -34],
     target: [0, 5.2, -2],
   },
   pilot: {
@@ -38,68 +38,39 @@ export const CAMERA_PRESETS = {
 };
 
 /**
- * Maps exact mesh names from `relatorio-limpo-787.txt` to backend simulator commands.
+ * Clickable 3D nodes present in `boeing-787-fg-limpo.glb` (plus legacy unmerged names).
  */
 export const CLICKABLE_MESHES = {
-  // Electrical & APU (Overhead)
+  // Pedestal & Flight Deck moving controls (verified nodes in boeing-787-fg-limpo.glb)
+  Lcutoff: { label: "ENG 1 FUEL CONTROL (RUN/CUTOFF)", cmd: "toggle_fuel_control", payload: { engine: 0 } },
+  Rcutoff: { label: "ENG 2 FUEL CONTROL (RUN/CUTOFF)", cmd: "toggle_fuel_control", payload: { engine: 1 } },
+  "flaps.lever": { label: "FLAPS LEVER (próximo detent)", cmd: "cycle_flaps" },
+  gearlever: { label: "LANDING GEAR LEVER", cmd: "toggle_parking_brake" },
+  autobrake: { label: "AUTOBRAKE / PARK BRAKE", cmd: "toggle_parking_brake" },
+  "throttle.l": { label: "THROTTLE L (avançar/reduzir)", cmd: "nudge_throttle", payload: { engine: 0 } },
+  "throttle.r": { label: "THROTTLE R (avançar/reduzir)", cmd: "nudge_throttle", payload: { engine: 1 } },
+  "spdbrk.lever": { label: "SPEEDBRAKE LEVER", cmd: "toggle_chocks" },
+
+  // Overhead panel (merged node in optimized GLB — clicking jumps to Overhead or toggles power)
   Battery: { label: "BATTERY", cmd: "toggle_battery" },
   "Battery.001": { label: "BATTERY", cmd: "toggle_battery" },
   FWD_EXT_PWR_L: { label: "FWD EXT PWR L", cmd: "toggle_ext_pwr" },
-  "FWD_EXT_PWR_L.001": { label: "FWD EXT PWR L", cmd: "toggle_ext_pwr" },
   FWD_EXT_PWR_R: { label: "FWD EXT PWR R", cmd: "toggle_ext_pwr" },
-  "FWD_EXT_PWR_R.001": { label: "FWD EXT PWR R", cmd: "toggle_ext_pwr" },
   AFT_EXT_PWR: { label: "AFT EXT PWR", cmd: "toggle_ext_pwr" },
-  "AFT_EXT_PWR.001": { label: "AFT EXT PWR", cmd: "toggle_ext_pwr" },
   "APU.knob": { label: "APU SELECTOR (OFF/START)", cmd: "cycle_apu" },
-
-  // Fuel Pumps (Overhead)
-  L_Pumps_FWD: { label: "FUEL PUMP L FWD", cmd: "toggle_fuel_pump", payload: { tank: "left" } },
-  "L_Pumps_FWD.001": { label: "FUEL PUMP L FWD", cmd: "toggle_fuel_pump", payload: { tank: "left" } },
-  L_Pumps_AFT: { label: "FUEL PUMP L AFT", cmd: "toggle_fuel_pump", payload: { tank: "left" } },
-  "L_Pumps_AFT.001": { label: "FUEL PUMP L AFT", cmd: "toggle_fuel_pump", payload: { tank: "left" } },
-  Center_Pumps_L: { label: "FUEL PUMP CENTER L", cmd: "toggle_fuel_pump", payload: { tank: "center" } },
-  "Center_Pumps_L.001": { label: "FUEL PUMP CENTER L", cmd: "toggle_fuel_pump", payload: { tank: "center" } },
-  Center_Pumps_R: { label: "FUEL PUMP CENTER R", cmd: "toggle_fuel_pump", payload: { tank: "center" } },
-  "Center_Pumps_R.001": { label: "FUEL PUMP CENTER R", cmd: "toggle_fuel_pump", payload: { tank: "center" } },
-  R_Pumps_FWD: { label: "FUEL PUMP R FWD", cmd: "toggle_fuel_pump", payload: { tank: "right" } },
-  "R_Pumps_FWD.001": { label: "FUEL PUMP R FWD", cmd: "toggle_fuel_pump", payload: { tank: "right" } },
-  R_Pumps_AFT: { label: "FUEL PUMP R AFT", cmd: "toggle_fuel_pump", payload: { tank: "right" } },
-  "R_Pumps_AFT.001": { label: "FUEL PUMP R AFT", cmd: "toggle_fuel_pump", payload: { tank: "right" } },
-
-  // Hydraulics (Overhead, 5000 PSI)
-  "l.elec.knob": { label: "HYD L ELEC PUMP", cmd: "toggle_hyd_pump", payload: { system: "left" } },
-  "hyd.c1.knob": { label: "HYD C1 ELEC PUMP", cmd: "toggle_hyd_pump", payload: { system: "center" } },
-  "hyd.c2.knob": { label: "HYD C2 ELEC PUMP", cmd: "toggle_hyd_pump", payload: { system: "center" } },
-  "r.elec.knob": { label: "HYD R ELEC PUMP", cmd: "toggle_hyd_pump", payload: { system: "right" } },
-
-  // Engine Start & Fuel Control
   "starter.1": { label: "ENG 1 START SELECTOR", cmd: "toggle_engine_start", payload: { engine: 0 } },
   "starter.2": { label: "ENG 2 START SELECTOR", cmd: "toggle_engine_start", payload: { engine: 1 } },
-  Lcutoff: { label: "ENG 1 FUEL CONTROL (RUN/CUTOFF)", cmd: "toggle_fuel_control", payload: { engine: 0 } },
-  Rcutoff: { label: "ENG 2 FUEL CONTROL (RUN/CUTOFF)", cmd: "toggle_fuel_control", payload: { engine: 1 } },
-
-  // Exterior Lights & Cabin Signs (Overhead)
   Beacon: { label: "BEACON LIGHT", cmd: "toggle_light", payload: { light: "beacon" } },
-  "Beacon.001": { label: "BEACON LIGHT", cmd: "toggle_light", payload: { light: "beacon" } },
   NAV: { label: "NAV LIGHTS", cmd: "toggle_light", payload: { light: "nav" } },
-  "NAV.001": { label: "NAV LIGHTS", cmd: "toggle_light", payload: { light: "nav" } },
-  strobe: { label: "STROBE LIGHTS", cmd: "toggle_light", payload: { light: "strobe" } },
-  taxi: { label: "TAXI LIGHT", cmd: "toggle_light", payload: { light: "taxi" } },
-  land1: { label: "LANDING LIGHT L", cmd: "toggle_light", payload: { light: "landing" } },
-  land2: { label: "LANDING LIGHT R", cmd: "toggle_light", payload: { light: "landing" } },
-  landn: { label: "LANDING LIGHT NOSE", cmd: "toggle_light", payload: { light: "landing" } },
   SeatbeltSwtch: { label: "SEATBELT SIGNS", cmd: "toggle_light", payload: { light: "seatbelts" } },
-
-  // Pedestal Levers
-  "flaps.lever": { label: "FLAPS LEVER (próximo detent)", cmd: "cycle_flaps" },
 };
 
 /**
- * Animated mesh groups driven by live telemetry from the Python backend.
+ * Animated node groups verified directly inside `boeing-787-fg-limpo.glb`.
  */
 export const ANIMATION_GROUPS = {
-  eng1Fans: ["eng1fan", "eng1fan1", "eng1fanb", "lhfan"],
-  eng2Fans: ["eng2fan", "eng2fan1", "eng2fanb", "rhfan"],
+  eng1Fans: ["eng1fan", "eng1fan1", "eng1fanb", "lhfan", "lhfans"],
+  eng2Fans: ["eng2fan", "eng2fan1", "eng2fanb", "rhfan", "rhfans"],
   flaps: [
     "lhibflap",
     "lhibflapa",
@@ -112,59 +83,91 @@ export const ANIMATION_GROUPS = {
   ],
   throttles: { left: "throttle.l", right: "throttle.r" },
   cutoffs: { left: "Lcutoff", right: "Rcutoff" },
-  starters: { left: "starter.1", right: "starter.2", apu: "APU.knob" },
   flapLever: "flaps.lever",
-  beacons: ["lbeacon", "ubeacon"],
-  navLights: ["lhnavlite", "rhnavlite"],
-  landingLights: ["llandlt", "llandlt.001", "rlandlt", "rlandlt.001"],
+  windowsBright: "windows-bright",
+  windowsDim: "windows-dim",
 };
 
 /**
- * Wraps a mesh in a centered pivot group so local rotations happen around the
- * mesh's actual bounding-box center rather than the aircraft origin (0,0,0).
+ * Wraps an Object3D in a centered pivot group AND precomputes the local unit vectors
+ * corresponding to the aircraft's world longitudinal (Z) and lateral (X) axes, so
+ * rotations stay accurate even under B787_FG_Root's -90 deg Y parent rotation.
  */
-export function createPivotForMesh(THREE, mesh) {
-  if (!mesh || !mesh.parent) return null;
-  if (mesh.userData.__pivot) return mesh.userData.__pivot;
+export function createPivotForObject(THREE, targetObj) {
+  if (!targetObj || !targetObj.parent) return null;
+  if (targetObj.userData.__pivotEntry) return targetObj.userData.__pivotEntry;
 
-  mesh.updateWorldMatrix(true, false);
-  const box = new THREE.Box3().setFromObject(mesh);
+  targetObj.updateWorldMatrix(true, true);
+  const box = new THREE.Box3().setFromObject(targetObj);
+  if (box.isEmpty()) return null;
+
   const worldCenter = box.getCenter(new THREE.Vector3());
-  const parent = mesh.parent;
+  const parent = targetObj.parent;
+  parent.updateWorldMatrix(true, false);
   const localCenter = parent.worldToLocal(worldCenter.clone());
 
   const pivot = new THREE.Group();
-  pivot.name = `${mesh.name}__pivot`;
+  pivot.name = `${targetObj.name}__pivot`;
   pivot.position.copy(localCenter);
   parent.add(pivot);
+  pivot.attach(targetObj);
 
-  pivot.attach(mesh);
-  mesh.userData.__pivot = pivot;
-  return pivot;
+  // Compute parent-local axes matching world X (lateral pitch) and world Z (longitudinal roll/fan spin)
+  const parentWorldQuat = new THREE.Quaternion();
+  parent.getWorldQuaternion(parentWorldQuat);
+  const invParentQuat = parentWorldQuat.clone().invert();
+
+  const lateralAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(invParentQuat).normalize();
+  const longitudinalAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(invParentQuat).normalize();
+
+  const entry = {
+    pivot,
+    baseQuat: pivot.quaternion.clone(),
+    lateralAxis,
+    longitudinalAxis,
+    angle: 0,
+  };
+  targetObj.userData.__pivotEntry = entry;
+  return entry;
+}
+
+function setPivotAngle(THREE, entry, axis, radians) {
+  if (!entry) return;
+  const q = new THREE.Quaternion().setFromAxisAngle(axis, radians);
+  entry.pivot.quaternion.copy(entry.baseQuat).multiply(q);
 }
 
 /**
- * Indexes all named meshes of a loaded GLB scene and prepares animation pivots.
+ * Indexes all named Object3D nodes (both Mesh and multi-material Group) and prepares animation pivots.
  */
 export function bind787Rig(THREE, root) {
   const byName = new Map();
   let clickableCount = 0;
 
+  root.updateMatrixWorld(true);
+
   root.traverse((obj) => {
-    if (!obj.isMesh || !obj.name) return;
-    byName.set(obj.name, obj);
-    if (CLICKABLE_MESHES[obj.name]) {
-      obj.userData.b787Action = CLICKABLE_MESHES[obj.name];
+    if (!obj.name) return;
+    if (!byName.has(obj.name)) byName.set(obj.name, obj);
+    const action = CLICKABLE_MESHES[obj.name];
+    if (action) {
       clickableCount++;
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.b787Action = action;
+          child.userData.b787NodeName = obj.name;
+        }
+      });
     }
   });
 
   const makePivot = (name) => {
-    const m = byName.get(name);
-    return m ? createPivotForMesh(THREE, m) : null;
+    const obj = byName.get(name);
+    return obj ? createPivotForObject(THREE, obj) : null;
   };
 
-  const rig = {
+  return {
+    THREE,
     byName,
     clickableCount,
     eng1FanPivots: ANIMATION_GROUPS.eng1Fans.map(makePivot).filter(Boolean),
@@ -174,77 +177,62 @@ export function bind787Rig(THREE, root) {
     throttleRPivot: makePivot(ANIMATION_GROUPS.throttles.right),
     cutoffLPivot: makePivot(ANIMATION_GROUPS.cutoffs.left),
     cutoffRPivot: makePivot(ANIMATION_GROUPS.cutoffs.right),
-    starterLPivot: makePivot(ANIMATION_GROUPS.starters.left),
-    starterRPivot: makePivot(ANIMATION_GROUPS.starters.right),
-    apuKnobPivot: makePivot(ANIMATION_GROUPS.starters.apu),
     flapLeverPivot: makePivot(ANIMATION_GROUPS.flapLever),
-    beacons: ANIMATION_GROUPS.beacons.map((n) => byName.get(n)).filter(Boolean),
-    navLights: ANIMATION_GROUPS.navLights.map((n) => byName.get(n)).filter(Boolean),
-    landingLights: ANIMATION_GROUPS.landingLights.map((n) => byName.get(n)).filter(Boolean),
+    windowsBright: byName.get(ANIMATION_GROUPS.windowsBright) || null,
+    windowsDim: byName.get(ANIMATION_GROUPS.windowsDim) || null,
   };
-
-  return rig;
 }
 
 /**
- * Updates 3D animations every frame using live telemetry state.
+ * Updates 3D animations every frame using live telemetry from the Python backend.
  */
-export function update787Rig(rig, state, dt, elapsedSec) {
+export function update787Rig(rig, state, dt) {
   if (!rig || !state) return;
+  const { THREE } = rig;
 
-  // 1. Trent 1000 fan rotation around local Z axis proportional to N1%
+  // 1. Engine fans spin smoothly around world longitudinal axis proportional to N1%
   const n1L = state.engines?.[0]?.n1 || 0;
   const n1R = state.engines?.[1]?.n1 || 0;
-  const spinL = (n1L / 100) * 28.0 * dt;
-  const spinR = (n1R / 100) * 28.0 * dt;
-  for (const p of rig.eng1FanPivots) p.rotation.z += spinL;
-  for (const p of rig.eng2FanPivots) p.rotation.z += spinR;
+  const spinL = (n1L / 100) * 26.0 * dt;
+  const spinR = (n1R / 100) * 26.0 * dt;
+  for (const e of rig.eng1FanPivots) {
+    e.angle = (e.angle + spinL) % (Math.PI * 2);
+    setPivotAngle(THREE, e, e.longitudinalAxis, e.angle);
+  }
+  for (const e of rig.eng2FanPivots) {
+    e.angle = (e.angle + spinR) % (Math.PI * 2);
+    setPivotAngle(THREE, e, e.longitudinalAxis, e.angle);
+  }
 
-  // 2. Wing flaps deflection (0 .. ~35 deg pitch downward)
+  // 2. Wing flaps pitch downward around world lateral axis
   const flapNorm = state.controls?.flap_norm || 0;
-  const flapRad = flapNorm * 0.62;
-  for (const p of rig.flapPivots) p.rotation.x = flapRad;
+  const flapRad = flapNorm * 0.58;
+  for (const e of rig.flapPivots) {
+    setPivotAngle(THREE, e, e.lateralAxis, flapRad);
+  }
 
-  // 3. Cockpit levers & rotary knobs
+  // 3. Cockpit levers (throttles, fuel cutoff levers, flap lever)
   const thrL = state.engines?.[0]?.throttle || 0;
   const thrR = state.engines?.[1]?.throttle || 0;
-  if (rig.throttleLPivot) rig.throttleLPivot.rotation.x = -thrL * 0.72;
-  if (rig.throttleRPivot) rig.throttleRPivot.rotation.x = -thrR * 0.72;
+  setPivotAngle(THREE, rig.throttleLPivot, rig.throttleLPivot?.lateralAxis, -thrL * 0.72);
+  setPivotAngle(THREE, rig.throttleRPivot, rig.throttleRPivot?.lateralAxis, -thrR * 0.72);
 
-  if (rig.cutoffLPivot) rig.cutoffLPivot.rotation.x = state.engines?.[0]?.fuel_control_run ? -0.45 : 0.0;
-  if (rig.cutoffRPivot) rig.cutoffRPivot.rotation.x = state.engines?.[1]?.fuel_control_run ? -0.45 : 0.0;
+  setPivotAngle(
+    THREE,
+    rig.cutoffLPivot,
+    rig.cutoffLPivot?.lateralAxis,
+    state.engines?.[0]?.fuel_control_run ? -0.45 : 0.0
+  );
+  setPivotAngle(
+    THREE,
+    rig.cutoffRPivot,
+    rig.cutoffRPivot?.lateralAxis,
+    state.engines?.[1]?.fuel_control_run ? -0.45 : 0.0
+  );
+  setPivotAngle(THREE, rig.flapLeverPivot, rig.flapLeverPivot?.lateralAxis, flapNorm * 0.65);
 
-  if (rig.starterLPivot) rig.starterLPivot.rotation.y = state.engines?.[0]?.start_selector === "START" ? -0.75 : 0.0;
-  if (rig.starterRPivot) rig.starterRPivot.rotation.y = state.engines?.[1]?.start_selector === "START" ? -0.75 : 0.0;
-
-  if (rig.apuKnobPivot) {
-    const sel = state.apu?.selector || "OFF";
-    rig.apuKnobPivot.rotation.y = sel === "START" ? 0.9 : sel === "ON" ? 0.45 : 0.0;
-  }
-
-  if (rig.flapLeverPivot) rig.flapLeverPivot.rotation.x = flapNorm * 0.65;
-
-  // 4. Exterior lights emissive feedback
-  const beaconPulse = state.lights?.beacon && Math.sin(elapsedSec * 7.5) > 0.45;
-  for (const m of rig.beacons) {
-    if (m.material && "emissive" in m.material) {
-      m.material.emissive.setHex(beaconPulse ? 0xff1e1e : 0x000000);
-      m.material.emissiveIntensity = beaconPulse ? 3.0 : 0.0;
-    }
-  }
-  const navOn = Boolean(state.lights?.nav);
-  for (const m of rig.navLights) {
-    if (m.material && "emissive" in m.material) {
-      const isLeft = m.name.startsWith("lh");
-      m.material.emissive.setHex(navOn ? (isLeft ? 0xff2222 : 0x22ff44) : 0x000000);
-      m.material.emissiveIntensity = navOn ? 2.5 : 0.0;
-    }
-  }
-  const landOn = Boolean(state.lights?.landing);
-  for (const m of rig.landingLights) {
-    if (m.material && "emissive" in m.material) {
-      m.material.emissive.setHex(landOn ? 0xfff8dc : 0x000000);
-      m.material.emissiveIntensity = landOn ? 2.8 : 0.0;
-    }
-  }
+  // 4. Cabin windows glow when aircraft AC electrical bus is energized
+  const acOn = (state.electrical?.ac_bus_volts || 0) >= 200;
+  if (rig.windowsBright) rig.windowsBright.visible = acOn;
+  if (rig.windowsDim) rig.windowsDim.visible = !acOn;
 }

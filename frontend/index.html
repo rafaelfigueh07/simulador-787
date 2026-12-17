@@ -342,6 +342,12 @@
       if (action.cmd === "cycle_apu") return cycleApu();
       if (action.cmd === "toggle_engine_start") return toggleStart(action.payload?.engine ?? 0);
       if (action.cmd === "cycle_flaps") return cycleFlaps();
+      if (action.cmd === "nudge_throttle") {
+        const slider = document.getElementById("throttleSlider");
+        const next = (Number(slider.value) + 25) % 125;
+        slider.value = String(next);
+        return onThrottle(next);
+      }
       return sendCmd(action.cmd, action.payload || {});
     };
 
