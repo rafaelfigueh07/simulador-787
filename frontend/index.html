@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boeing 787-8 Dreamliner — Fase 1 (Python + Web + GLB)</title>
+  <style>
+    :root {
+      --bg: #0b1017;
+      --panel: #141c27;
+      --panel-2: #1b2635;
+      --border: #2a394e;
+      --text: #e6edf7;
+      --muted: #8ea1b8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --cyan: #38bdf8;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.1fr) minmax(360px, 1.3fr);
+      gap: 14px;
+      padding: 14px;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .grid-btns {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+      gap: 8px;
+    }
+    button {
+      cursor: pointer;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: var(--cyan); }
+    button.on {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: var(--green);
+      color: #bbf7d0;
+    }
+    button.warn {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+    .eicas {
+      background: #04070b;
+      border: 1px solid #263447;
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+    }
+    .eicas-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .metric {
+      background: #0c131d;
+      border: 1px solid #1e2a3a;
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .metric label { display: block; font-size: 11px; color: var(--muted); }
+    .metric .val { font-size: 18px; font-weight: 700; color: var(--green); }
+    #viewport3d {
+      width: 100%;
+      height: 360px;
+      border-radius: 8px;
+      border: 1px dashed var(--border);
+      background: radial-gradient(circle at 50% 35%, #162234, #070b11);
+      position: relative;
+      overflow: hidden;
+    }
+    #viewportOverlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+      text-align: center;
+      padding: 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    #meshInfo {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--cyan);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>BOEING 787-8 DREAMLINER</strong>
+      <span style="color: var(--muted); font-size: 13px; margin-left: 8px;">Fase 1 — Overhead, EICAS &amp; Visualizador 3D (.glb)</span>
+    </div>
+    <div class="row">
+      <span id="wsBadge" class="badge">WS: conectando...</span>
+      <span id="fdmBadge" class="badge">FDM: aguardando</span>
+      <button onclick="sendCmd('reset_cold_and_dark')">Cold &amp; Dark</button>
+      <button class="on" onclick="sendCmd('quick_start')">Quick Start</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Overhead Panel &amp; Pedestal</h2>
+      <div class="grid-btns">
+        <button id="btnBat" onclick="sendCmd('toggle_battery')">BATTERY</button>
+        <button id="btnExt" onclick="sendCmd('toggle_ext_pwr')">EXT PWR</button>
+        <button id="btnApu" onclick="cycleApu()">APU: OFF</button>
+        <button id="btnFuelL" onclick="sendCmd('toggle_fuel_pump', {tank:'left'})">FUEL PUMP L</button>
+        <button id="btnFuelC" onclick="sendCmd('toggle_fuel_pump', {tank:'center'})">FUEL PUMP C</button>
+        <button id="btnFuelR" onclick="sendCmd('toggle_fuel_pump', {tank:'right'})">FUEL PUMP R</button>
+        <button id="btnHydL" onclick="sendCmd('toggle_hyd_pump', {system:'left'})">HYD L ELEC</button>
+        <button id="btnHydC" onclick="sendCmd('toggle_hyd_pump', {system:'center'})">HYD C ELEC</button>
+        <button id="btnHydR" onclick="sendCmd('toggle_hyd_pump', {system:'right'})">HYD R ELEC</button>
+        <button id="btnStartL" onclick="toggleStart(0)">ENG L START</button>
+        <button id="btnStartR" onclick="toggleStart(1)">ENG R START</button>
+        <button id="btnCutL" onclick="sendCmd('toggle_fuel_control', {engine:0})">FUEL 1: CUT</button>
+        <button id="btnCutR" onclick="sendCmd('toggle_fuel_control', {engine:1})">FUEL 2: CUT</button>
+        <button id="btnPark" onclick="sendCmd('toggle_parking_brake')">PARK BRAKE</button>
+        <button id="btnChocks" onclick="sendCmd('toggle_chocks')">CHOCKS</button>
+        <button id="btnBeacon" onclick="sendCmd('toggle_light', {light:'beacon'})">BEACON</button>
+      </div>
+
+      <div>
+        <div class="row" style="justify-content: space-between; font-size: 12px; color: var(--muted);">
+          <span>THROTTLE (TRENT 1000)</span>
+          <span id="throttleVal">0%</span>
+        </div>
+        <input id="throttleSlider" type="range" min="0" max="100" value="0" oninput="onThrottle(this.value)" />
+      </div>
+
+      <div>
+        <div style="font-size: 12px; color: var(--muted); margin-bottom: 6px;">FLAPS (787-8 DETENTS)</div>
+        <div class="row" id="flapBtns"></div>
+      </div>
+
+      <h2>EICAS — Trent 1000 &amp; Sistemas</h2>
+      <div class="eicas" id="eicasPanel">
+        <div class="eicas-grid">
+          <div class="metric"><label>ENG 1 (N1 / N2 / EGT)</label><div class="val" id="e1Val">OFF</div></div>
+          <div class="metric"><label>ENG 2 (N1 / N2 / EGT)</label><div class="val" id="e2Val">OFF</div></div>
+          <div class="metric"><label>ELEC (DC / AC / SRC)</label><div class="val" id="elecVal">0V / 0V</div></div>
+          <div class="metric"><label>APU (RPM / EGT)</label><div class="val" id="apuVal">0% / 22C</div></div>
+          <div class="metric"><label>HYD (L / C / R PSI)</label><div class="val" id="hydVal">0 / 0 / 0</div></div>
+          <div class="metric"><label>FUEL / FLAPS / GS</label><div class="val" id="miscVal">0 lb | UP</div></div>
+        </div>
+        <div id="casBox" style="margin-top: 10px; font-size: 12px; color: var(--amber);"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content: space-between;">
+        <h2>Visualizador 3D — boeing-787-fg-limpo.glb</h2>
+        <div class="row">
+          <button id="btnRotX" title="Corrige orientação se o modelo vier deitado">Girar X 90°</button>
+          <button id="btnPickGlb" class="on" type="button">Carregar .glb</button>
+          <input id="glbInput" type="file" multiple style="position:fixed; left:-9999px; opacity:0;" />
+        </div>
+      </div>
+      <div id="cameraPresets" class="row"></div>
+      <div id="loadedModels" class="row" style="font-size:12px; color: var(--muted);"></div>
+      <div id="viewport3d">
+        <div id="viewportOverlay">
+          <div><strong>Arraste <code>boeing-787-fg-limpo.glb</code> aqui</strong> ou clique em <em>Carregar .glb</em>.</div>
+          <div>Qualquer arquivo <code>.glb</code> colocado em <code>frontend/assets/</code> é carregado automaticamente.</div>
+        </div>
+        <div id="hoverTip" style="display:none; position:absolute; top:10px; left:10px; padding:6px 10px; border-radius:6px; background:rgba(11,16,23,0.9); border:1px solid var(--cyan); color:var(--cyan); font-family:monospace; font-size:12px; pointer-events:none;"></div>
+      </div>
+      <div id="meshInfo">Carregue seu <code>boeing-787-fg-limpo.glb</code>: botões da cabine (Overhead/Pedestal) são clicáveis direto em 3D!</div>
+    </section>
+  </main>
+
+  <script>
+    const FLAP_LABELS = ["UP", "1", "5", "15", "20", "25", "30"];
+    let lastState = null;
+    let ws = null;
+
+    const flapBox = document.getElementById("flapBtns");
+    FLAP_LABELS.forEach((lbl, idx) => {
+      const b = document.createElement("button");
+      b.textContent = lbl;
+      b.dataset.detent = idx;
+      b.onclick = () => sendCmd("set_flaps", { detent: idx });
+      flapBox.appendChild(b);
+    });
+
+    let restPollTimer = null;
+    function startRestFallback() {
+      if (restPollTimer) return;
+      restPollTimer = setInterval(async () => {
+        if (ws && ws.readyState === WebSocket.OPEN) return;
+        try {
+          const r = await fetch("/api/state");
+          const data = await r.json();
+          if (data.state) {
+            lastState = data.state;
+            window.__b787State = data.state;
+            document.getElementById("fdmBadge").textContent = `FDM: ${data.state.fdm_mode.toUpperCase()}`;
+            renderState(data.state);
+          }
+        } catch {}
+      }, 200);
+    }
+
+    function connectWS() {
+      startRestFallback();
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = () => { document.getElementById("wsBadge").textContent = "WS: conectado"; };
+      ws.onclose = () => {
+        document.getElementById("wsBadge").textContent = "HTTP: ativo (reconectando WS...)";
+        setTimeout(connectWS, 2000);
+      };
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "state") {
+          lastState = msg.data;
+          window.__b787State = msg.data;
+          document.getElementById("fdmBadge").textContent = `FDM: ${msg.data.fdm_mode.toUpperCase()}`;
+          renderState(msg.data);
+        }
+      };
+    }
+
+    function sendCmd(cmd, payload = {}) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ cmd, payload }));
+      } else {
+        fetch("/api/command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cmd, payload }),
+        })
+          .then((r) => r.json())
+          .then((res) => {
+            if (res.state) {
+              lastState = res.state;
+              window.__b787State = res.state;
+              renderState(res.state);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    function cycleApu() {
+      const cur = lastState?.apu?.selector || "OFF";
+      const next = cur === "OFF" ? "START" : "OFF";
+      sendCmd("set_apu", { mode: next });
+    }
+
+    function toggleStart(engine) {
+      const cur = lastState?.engines?.[engine]?.start_selector || "NORM";
+      sendCmd("set_engine_start", { engine, mode: cur === "START" ? "NORM" : "START" });
+    }
+
+    function cycleFlaps() {
+      const cur = lastState?.controls?.flap_detent_index ?? 0;
+      sendCmd("set_flaps", { detent: (cur + 1) % FLAP_LABELS.length });
+    }
+
+    window.__b787Dispatch = (action) => {
+      if (!action) return;
+      if (action.cmd === "cycle_apu") return cycleApu();
+      if (action.cmd === "toggle_engine_start") return toggleStart(action.payload?.engine ?? 0);
+      if (action.cmd === "cycle_flaps") return cycleFlaps();
+      return sendCmd(action.cmd, action.payload || {});
+    };
+
+    function onThrottle(val) {
+      document.getElementById("throttleVal").textContent = `${val}%`;
+      sendCmd("set_throttle", { value: Number(val) / 100 });
+    }
+
+    function setBtn(id, active, text, warn = false) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.toggle("on", Boolean(active) && !warn);
+      el.classList.toggle("warn", Boolean(active) && warn);
+      if (text) el.textContent = text;
+    }
+
+    function renderState(s) {
+      setBtn("btnBat", s.electrical.battery_on, `BATTERY: ${s.electrical.battery_on ? "ON" : "OFF"}`);
+      setBtn("btnExt", s.electrical.ext_pwr_on, `EXT PWR: ${s.electrical.ext_pwr_on ? "ON" : "AVAIL"}`);
+      setBtn("btnApu", s.apu.selector !== "OFF", `APU: ${s.apu.running ? "RUN" : s.apu.selector}`);
+      setBtn("btnFuelL", s.fuel.left_pump_on, `FUEL L: ${s.fuel.left_pump_on ? "ON" : "OFF"}`);
+      setBtn("btnFuelC", s.fuel.center_pump_on, `FUEL C: ${s.fuel.center_pump_on ? "ON" : "OFF"}`);
+      setBtn("btnFuelR", s.fuel.right_pump_on, `FUEL R: ${s.fuel.right_pump_on ? "ON" : "OFF"}`);
+      setBtn("btnHydL", s.hydraulics.left_elec_pump, `HYD L: ${s.hydraulics.left_elec_pump ? "ON" : "OFF"}`);
+      setBtn("btnHydC", s.hydraulics.center_elec_pump, `HYD C: ${s.hydraulics.center_elec_pump ? "ON" : "OFF"}`);
+      setBtn("btnHydR", s.hydraulics.right_elec_pump, `HYD R: ${s.hydraulics.right_elec_pump ? "ON" : "OFF"}`);
+      setBtn("btnStartL", s.engines[0].start_selector === "START", `START L: ${s.engines[0].start_selector}`, true);
+      setBtn("btnStartR", s.engines[1].start_selector === "START", `START R: ${s.engines[1].start_selector}`, true);
+      setBtn("btnCutL", s.engines[0].fuel_control_run, `FUEL 1: ${s.engines[0].fuel_control_run ? "RUN" : "CUTOFF"}`);
+      setBtn("btnCutR", s.engines[1].fuel_control_run, `FUEL 2: ${s.engines[1].fuel_control_run ? "RUN" : "CUTOFF"}`);
+      setBtn("btnPark", s.controls.parking_brake, `PARK BRK: ${s.controls.parking_brake ? "SET" : "OFF"}`, true);
+      setBtn("btnChocks", s.controls.wheel_chocks, `CHOCKS: ${s.controls.wheel_chocks ? "IN" : "OUT"}`, true);
+      setBtn("btnBeacon", s.lights.beacon, `BEACON: ${s.lights.beacon ? "ON" : "OFF"}`);
+
+      [...flapBox.children].forEach((b, idx) => {
+        b.classList.toggle("on", idx === s.controls.flap_detent_index);
+      });
+
+      const eicas = document.getElementById("eicasPanel");
+      if (!s.powered_displays) {
+        eicas.style.opacity = "0.35";
+        document.getElementById("e1Val").textContent = "COLD & DARK";
+        document.getElementById("e2Val").textContent = "COLD & DARK";
+        document.getElementById("elecVal").textContent = "0V / 0V";
+        document.getElementById("apuVal").textContent = "OFF";
+        document.getElementById("hydVal").textContent = "0 / 0 / 0";
+        document.getElementById("miscVal").textContent = "UNPOWERED";
+        document.getElementById("casBox").textContent = "";
+        return;
+      }
+
+      eicas.style.opacity = "1";
+      const [e1, e2] = s.engines;
+      document.getElementById("e1Val").textContent = `${e1.n1.toFixed(1)}% / ${e1.n2.toFixed(1)}% / ${Math.round(e1.egt)}C`;
+      document.getElementById("e2Val").textContent = `${e2.n1.toFixed(1)}% / ${e2.n2.toFixed(1)}% / ${Math.round(e2.egt)}C`;
+      document.getElementById("elecVal").textContent = `${Math.round(s.electrical.dc_bus_volts)}V DC | ${Math.round(s.electrical.ac_bus_volts)}V ${s.electrical.ac_source}`;
+      document.getElementById("apuVal").textContent = `${Math.round(s.apu.rpm)}% / ${Math.round(s.apu.egt)}C`;
+      document.getElementById("hydVal").textContent = `${Math.round(s.hydraulics.left_psi)} / ${Math.round(s.hydraulics.center_psi)} / ${Math.round(s.hydraulics.right_psi)}`;
+      document.getElementById("miscVal").textContent = `${Math.round(s.fuel.total_lbs)} lb | FLAP ${s.controls.flap_label} | ${Math.round(s.controls.ground_speed_kt)} KT`;
+      document.getElementById("casBox").innerHTML = s.cas
+        .map((m) => `<span style="margin-right:10px;color:${m.level === "CAUTION" ? "#f59e0b" : m.level === "ADVISORY" ? "#38bdf8" : "#e6edf7"}">[${m.level}] ${m.text}</span>`)
+        .join("");
+    }
+
+    connectWS();
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+    import { CAMERA_PRESETS, bind787Rig, update787Rig } from "/b787_mesh_map.js";
+
+    const container = document.getElementById("viewport3d");
+    const overlay = document.getElementById("viewportOverlay");
+    const meshInfo = document.getElementById("meshInfo");
+    const hoverTip = document.getElementById("hoverTip");
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.02, 2000);
+    camera.position.set(...CAMERA_PRESETS.exterior.pos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(...CAMERA_PRESETS.exterior.target);
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.4));
+    const dir = new THREE.DirectionalLight(0xffffff, 1.7);
+    dir.position.set(25, 40, -25);
+    scene.add(dir);
+
+    // Subtle interior cockpit fill light so Overhead & Pedestal switches are clearly readable
+    const cockpitLight = new THREE.PointLight(0xe0f2fe, 1.2, 6);
+    cockpitLight.position.set(0, 6.45, -22.8);
+    scene.add(cockpitLight);
+
+    const grid = new THREE.GridHelper(120, 40, 0x38bdf8, 0x1e293b);
+    scene.add(grid);
+
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
+
+    const loadedGroup = new THREE.Group();
+    scene.add(loadedGroup);
+    const loadedModelsEl = document.getElementById("loadedModels");
+    const mountedEntries = [];
+    const activeRigs = [];
+
+    function applyCameraPreset(key) {
+      const p = CAMERA_PRESETS[key];
+      if (!p) return;
+      camera.position.set(...p.pos);
+      controls.target.set(...p.target);
+      controls.update();
+      document.querySelectorAll("#cameraPresets button").forEach((b) => {
+        b.classList.toggle("on", b.dataset.cam === key);
+      });
+    }
+
+    const camBar = document.getElementById("cameraPresets");
+    Object.entries(CAMERA_PRESETS).forEach(([key, preset]) => {
+      const btn = document.createElement("button");
+      btn.textContent = preset.label;
+      btn.dataset.cam = key;
+      btn.onclick = () => applyCameraPreset(key);
+      camBar.appendChild(btn);
+    });
+    applyCameraPreset("exterior");
+
+    document.getElementById("btnRotX").addEventListener("click", () => {
+      loadedGroup.rotation.x += Math.PI / 2;
+    });
+
+    function renderModelPills() {
+      loadedModelsEl.innerHTML = "";
+      mountedEntries.forEach((entry) => {
+        const btn = document.createElement("button");
+        btn.className = entry.root.visible ? "on" : "";
+        btn.textContent = `${entry.label} (${entry.meshCount} meshes · ${entry.clickableCount} botões 3D)`;
+        btn.onclick = () => {
+          entry.root.visible = !entry.root.visible;
+          renderModelPills();
+        };
+        loadedModelsEl.appendChild(btn);
+      });
+    }
+
+    function mountModel(gltf, label) {
+      const root = gltf.scene;
+      root.name = label;
+      loadedGroup.add(root);
+
+      let meshCount = 0;
+      root.traverse((obj) => { if (obj.isMesh) meshCount++; });
+
+      const rig = bind787Rig(THREE, root);
+      activeRigs.push(rig);
+
+      mountedEntries.push({ label, root, meshCount, clickableCount: rig.clickableCount });
+      renderModelPills();
+
+      overlay.style.display = "none";
+      meshInfo.textContent = `Carregado: ${label} (${meshCount} meshes · ${rig.clickableCount} switches 3D mapeados · ${rig.eng1FanPivots.length + rig.eng2FanPivots.length} fans · ${rig.flapPivots.length} flaps).`;
+    }
+
+    // Auto-load all .glb files placed in frontend/assets/
+    fetch("/api/state")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.glb_files && data.glb_files.length > 0) {
+          data.glb_files.forEach((fname) => {
+            loader.load(`/assets/${fname}`, (gltf) => mountModel(gltf, fname));
+          });
+        }
+      })
+      .catch(() => {});
+
+    function loadFiles(fileList) {
+      [...fileList].forEach((file) => {
+        const url = URL.createObjectURL(file);
+        loader.load(
+          url,
+          (gltf) => {
+            mountModel(gltf, file.name);
+            URL.revokeObjectURL(url);
+          },
+          undefined,
+          (err) => {
+            meshInfo.textContent = `Erro ao carregar ${file.name}: ${err.message || err}`;
+          }
+        );
+      });
+    }
+
+    document.getElementById("btnPickGlb").addEventListener("click", () => {
+      const inp = document.getElementById("glbInput");
+      inp.value = "";
+      inp.click();
+    });
+
+    document.getElementById("glbInput").addEventListener("change", (e) => {
+      if (e.target.files?.length) loadFiles(e.target.files);
+    });
+
+    container.addEventListener("dragover", (e) => { e.preventDefault(); });
+    container.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (e.dataTransfer?.files?.length) loadFiles(e.dataTransfer.files);
+    });
+
+    // Raycaster for 3D cockpit switches (hover + click)
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function pickHit(ev) {
+      if (loadedGroup.children.length === 0) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(loadedGroup, true);
+      return hits.length > 0 ? hits[0].object : null;
+    }
+
+    renderer.domElement.addEventListener("pointermove", (ev) => {
+      const obj = pickHit(ev);
+      if (obj?.userData?.b787Action) {
+        renderer.domElement.style.cursor = "pointer";
+        hoverTip.style.display = "block";
+        hoverTip.textContent = `CLICAR: ${obj.userData.b787Action.label} (${obj.name})`;
+      } else {
+        renderer.domElement.style.cursor = "grab";
+        hoverTip.style.display = "none";
+      }
+    });
+
+    renderer.domElement.addEventListener("click", (ev) => {
+      const obj = pickHit(ev);
+      if (!obj) return;
+      const action = obj.userData?.b787Action;
+      if (action) {
+        window.__b787Dispatch?.(action);
+        meshInfo.textContent = `Comando 3D acionado: ${action.label} (mesh "${obj.name}")`;
+      } else {
+        meshInfo.textContent = `Mesh clicada: "${obj.name || "(sem nome)"}" | Pai: "${obj.parent?.name || "-"}"`;
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    const clock = new THREE.Clock();
+    (function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      const elapsed = clock.elapsedTime;
+      for (const rig of activeRigs) {
+        update787Rig(rig, window.__b787State, dt, elapsed);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>
